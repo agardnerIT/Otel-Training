@@ -126,22 +126,42 @@ ignored.
 
 You do not hand-edit the manifest in the git host's web UI. You drive the
 **opencode** coding agent to make the change, review its diff, and ship it as a
-**pull request / merge request on your git host** (GitLab fork by default,
-in-cluster Gitea as the offline fallback) — then Argo CD syncs the merged
+**pull request / merge request on your git host** (in-cluster Gitea for
+localhost/offline, a GitLab fork in facilitated workshops) — then Argo CD syncs the merged
 `main`. This is the same **Problem → Opencode → Review → Apply → Verify** loop
 introduced in [M0](setup.md#the-agent-loop-you-will-use-all-day); you will
 repeat it in every later module.
 
-!!! note "One-time setup — clone the casino repo for opencode"
-    Do this **once** per Codespace — it is the same setup M0 wires up (see
-    [M0 §3](setup.md#3-wire-opencode-to-your-git-host-the-git-loop)).
-    On the Gitea fallback the helper scripts are already on your `PATH`:
+!!! warning "One-time setup — you MUST have the casino repo cloned at `~/casino`"
+    Every fix in this module edits a file **inside `~/casino`** and ships it
+    through your git host. If you skipped the git-loop setup in
+    [M0 §3](setup.md#3-wire-opencode-to-your-git-host-the-git-loop), `~/casino`
+    does not exist yet — and editing the copy under `deploy/casino/k8s/` in this
+    repo instead will push to the wrong remote, which Argo CD never watches, and
+    the fix will silently do nothing.
+
+    **Check first — this must print `OK`:**
+
+    ```bash
+    [ -d ~/casino/.git ] && echo "OK: ~/casino clone present" || \
+      echo "MISSING: run the M0 §3 git-loop setup before continuing"
+    ```
+
+    If it prints `MISSING`, go back and run the one-time setup now. On the Gitea
+    path (localhost / offline — the common case) the helpers are on your `PATH`;
+    run them **bare**:
 
     ```bash
     gitea-token.sh      # mint a scoped Gitea token -> ~/.workshop-gitea.env
     clone-casino.sh     # clone casino/casino -> ~/casino, wire creds + the DCO hook
     cd ~/casino && opencode
     ```
+
+    **The edit target in this module is `~/casino/k8s/30-slots.yaml`** (a path
+    *relative to the casino repo*). The vendored copy at
+    `deploy/casino/k8s/30-slots.yaml` inside the `otel-training` repo is **not**
+    the ship target — Argo CD syncs the casino repo on your git host, not this
+    one.
 
 ### ② Opencode — drive the fix
 
@@ -187,14 +207,14 @@ before you ship it.** The one line that must flip:
 ### ④ Apply — opencode → PR → merge → Argo CD sync
 
 The casino namespace is GitOps-owned (Argo CD `selfHeal` reverts any `kubectl`
-drift), so you ship the fix through **your git host** — the GitLab fork by
-default, in-cluster Gitea as the offline fallback. Let opencode run the git
-loop, or ship it by hand from inside `~/casino` (Gitea fallback:
+drift), so you ship the fix through **your git host** — in-cluster Gitea for
+localhost/offline, a GitLab fork in facilitated workshops. Let opencode run the
+git loop, or ship it by hand from inside `~/casino` (Gitea path:
 `gitea-pr.sh "fix(slots): use W3C tracecontext,baggage propagators"`):
 
 ```bash
 # opencode can branch -> commit -> push -> PR/MR itself; or do it by hand:
-gitea-pr.sh "fix(slots): use W3C tracecontext,baggage propagators"   # Gitea fallback
+gitea-pr.sh "fix(slots): use W3C tracecontext,baggage propagators"   # Gitea path
 ```
 
 The helper branches `opencode/<slug>`, commits with a DCO sign-off, pushes, and

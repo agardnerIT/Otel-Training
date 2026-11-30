@@ -16,6 +16,13 @@ log() { echo "==> $*"; }
 # shellcheck source=/dev/null
 source "$SCRIPT_DIR/load-env.sh"
 
+# Re-assert the opencode helper scripts onto PATH on every start/resume
+# (ISI-8029 / A1). Runs BEFORE the cluster-health block below — which can
+# `exit 0` early when the daemon restarted — so the helpers stay callable even
+# on a resume where the cluster needs healing. Idempotent + non-fatal.
+log "wiring opencode helper scripts onto PATH"
+bash "$SCRIPT_DIR/wire-opencode-path.sh" || log "WARN: could not wire gitops/opencode onto PATH (non-fatal)."
+
 log "ensuring kind cluster is healthy after start/resume"
 bash "$SCRIPT_DIR/create-cluster.sh" || {
   echo "WARN: cluster not healthy on start; re-run manually:" >&2
@@ -35,10 +42,10 @@ bash "$SCRIPT_DIR/configure-dtctl-context.sh" || log "WARN: configure-dtctl-cont
 # opencode⇄Gitea credentials (ISI-7711). gitea-token.sh writes
 # ~/.workshop-gitea.env (GITEA_TOKEN/URL/USER). Source it here so any Gitea step
 # in this script has the creds, and install a one-time managed snippet so every
-# attendee shell (and opencode) picks up the creds and gets the helper scripts
-# on PATH. All idempotent + non-fatal — a codespace that never minted a token
-# still opens cleanly.
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# attendee shell (and opencode) picks up the creds. (The helper scripts land on
+# PATH via wire-opencode-path.sh above — ISI-8029 — not here, so they're
+# callable even before a token is minted.) All idempotent + non-fatal — a
+# codespace that never minted a token still opens cleanly.
 WORKSHOP_GITEA_ENV="$HOME/.workshop-gitea.env"
 if [ -f "$WORKSHOP_GITEA_ENV" ]; then
   log "sourcing Gitea credentials from $WORKSHOP_GITEA_ENV"
@@ -48,11 +55,10 @@ fi
 BASHRC="$HOME/.bashrc"
 MARKER="# >>> otel-training opencode<->gitea (ISI-7711) >>>"
 if [ -f "$BASHRC" ] && ! grep -qF "$MARKER" "$BASHRC" 2>/dev/null; then
-  log "wiring opencode⇄Gitea into ~/.bashrc (token + helper scripts on PATH)"
+  log "wiring opencode⇄Gitea token into ~/.bashrc"
   {
     echo "$MARKER"
     echo '[ -f "$HOME/.workshop-gitea.env" ] && set -a && . "$HOME/.workshop-gitea.env" && set +a'
-    echo "export PATH=\"$REPO_ROOT/gitops/opencode:\$PATH\""
     echo "# <<< otel-training opencode<->gitea (ISI-7711) <<<"
   } >> "$BASHRC" || true
 fi

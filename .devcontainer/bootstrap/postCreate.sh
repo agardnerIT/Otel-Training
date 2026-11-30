@@ -21,6 +21,15 @@ log() { echo "==> $*"; }
 # shellcheck source=/dev/null
 source "$SCRIPT_DIR/load-env.sh"
 
+# Put the opencode⇄git helper scripts (gitops/opencode/*.sh) on PATH for every
+# interactive shell NOW, at create time, so the docs' "already on your PATH"
+# claim is true the moment the first terminal opens (ISI-8029 / A1). Standalone
+# and EARLY — decoupled from the cluster bring-up and Gitea-token steps below
+# (which can early-exit), so a fresh localhost devcontainer always gets the
+# helpers callable. Idempotent + non-fatal; postStart re-asserts it on resume.
+log "wiring opencode helper scripts onto PATH"
+bash "$SCRIPT_DIR/wire-opencode-path.sh" || log "WARN: could not wire gitops/opencode onto PATH (non-fatal)."
+
 # Enable the DCO sign-off hook (.githooks/prepare-commit-msg) so every commit made
 # in the codespace carries a Signed-off-by trailer (the upstream repo enforces DCO).
 # Non-fatal: a missing git identity or a non-git checkout must not block bring-up.

@@ -144,7 +144,23 @@ App-code fixes ship the same way the rest of the lab does — **edit → PR/MR �
 merge → Argo CD sync** — but driven by `opencode` against your git host. Set
 the loop up **once** now.
 
-**GitLab path (the default):** clone your fork and open merge requests on it:
+**First, which path are you on?** It depends on one variable — whether the
+facilitator handed you a GitLab fork:
+
+```bash
+echo "${GITLAB_REPO_URL:-<empty — use the Gitea path below>}"
+```
+
+- **`GITLAB_REPO_URL` is set** → you're in a facilitated workshop with a GitLab
+  fork. Use the **GitLab path**.
+- **`GITLAB_REPO_URL` is empty** → localhost, offline/air-gapped, or any run
+  without GitLab secrets (**the common case if you launched this yourself**).
+  Use the **Gitea path** — the in-cluster Gitea is always there. Skip straight
+  to it.
+
+#### GitLab path (facilitated workshops)
+
+Clone your fork and open merge requests on it:
 
 ```bash
 git clone "$GITLAB_REPO_URL" ~/casino     # auth with your GITLAB_TOKEN
@@ -153,16 +169,25 @@ cd ~/casino && opencode
 # https://<gitlab-host>/<attendee>/casino — merging main triggers Argo CD
 ```
 
-**Gitea fallback (offline / air-gapped):** the helper scripts are already on
-your `PATH`:
+#### Gitea path (localhost / offline / no GitLab secrets — default for a self-run)
+
+The helper scripts under `gitops/opencode/` are on your `PATH` — the dev
+container bootstrap wires that up, so run them **bare**:
 
 ```bash
 gitea-token.sh      # mint a scoped Gitea token -> ~/.workshop-gitea.env (0600)
 clone-casino.sh     # clone casino/casino -> ~/casino, wire creds + the DCO hook
+cd ~/casino && opencode
 ```
 
+`clone-casino.sh` is what creates `~/casino`. **Do this now** — later modules
+(starting with [M1](module-1.md)) edit files *inside* `~/casino` and ship them
+through Gitea; without the clone you'd end up editing the vendored copy under
+`deploy/casino/k8s/` in this repo and pushing to the wrong remote, which Argo CD
+never watches.
+
 Later, from inside `~/casino` after `opencode` has edited the source, ship the
-change (`opencode` can run the git loop for you). On the **Gitea fallback** the
+change (`opencode` can run the git loop for you). On the **Gitea path** the
 PR helper does it end to end:
 
 ```bash
@@ -171,7 +196,7 @@ gitea-pr.sh "fix(slots): propagate trace context across the scoring hop"
 
 `gitea-pr.sh` branches `opencode/<slug>`, commits with a DCO sign-off, pushes, and
 opens a pull request against `main` — printing the PR URL. On the **GitLab
-default** you push the branch yourself and open the **MR** in your fork's web
+path** you push the branch yourself and open the **MR** in your fork's web
 UI; either way the helper/agent produces a signed-off commit on a branch. **Review and merge it in
 your git host's UI** (see [§4 — Ship it](#ship-it) for
 the Gitea and GitLab URLs); merging `main` is what triggers the Argo CD sync.
