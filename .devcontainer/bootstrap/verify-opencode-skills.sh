@@ -59,6 +59,10 @@ bad()  { printf '  \033[1;31m✗\033[0m %s\n' "$*" >&2; }
 bold "== opencode lab-readiness verify (opencode + obs + Dynatrace-for-AI + dtctl skills) =="
 
 missing=0
+# Per-family verdicts, filled by the loop below and printed as a concise grouped
+# summary at the end — so the attendee confirms the three sets at a glance instead
+# of scanning the raw `opencode debug skill` dump (ISI-8032 / D3).
+FAMILY_FAILS=()
 
 # 1. opencode binary present — the advanced lab is opencode-first, so this is a
 #    gate, not a bonus. install-tools.sh installs it earlier in bootstrap.
@@ -94,6 +98,7 @@ for i in "${!SET_NAMES[@]}"; do
   bold "— ${SET_NAMES[$i]}"
   # shellcheck disable=SC2206
   skills=(${SET_SKILLS[$i]})
+  family_missing=0
   for sk in "${skills[@]}"; do
     if md="$(find_skill_md "$sk")"; then
       if has_valid_frontmatter "$md"; then
@@ -101,13 +106,14 @@ for i in "${!SET_NAMES[@]}"; do
         ok "${sk}: loadable (${md#"$HOME"/}) [${pin}]"
       else
         bad "${sk}: SKILL.md present but frontmatter invalid (${md}) — opencode will skip it"
-        missing=$((missing + 1))
+        missing=$((missing + 1)); family_missing=$((family_missing + 1))
       fi
     else
       bad "${sk}: not found in any opencode skills directory"
-      missing=$((missing + 1))
+      missing=$((missing + 1)); family_missing=$((family_missing + 1))
     fi
   done
+  FAMILY_FAILS[$i]="$family_missing"
 done
 
 # Show the recorded pin manifest if present (install-opencode-skills.sh lock).
@@ -117,6 +123,17 @@ for dir in "${CANDIDATE_DIRS[@]}"; do
     sed 's/^/    /' "$dir/.dynatrace-skills.lock"
     break
   }
+done
+
+# Concise per-family verdict — the thing the attendee actually needs to confirm
+# ("did the three sets load?"), independent of the long raw skill dump (ISI-8032).
+bold "— summary (per skill family)"
+for i in "${!SET_NAMES[@]}"; do
+  if [[ "${FAMILY_FAILS[$i]:-1}" -eq 0 ]]; then
+    ok "${SET_NAMES[$i]}: PASS"
+  else
+    bad "${SET_NAMES[$i]}: FAIL (${FAMILY_FAILS[$i]} skill(s) missing/malformed)"
+  fi
 done
 
 if [[ "$missing" -ne 0 ]]; then

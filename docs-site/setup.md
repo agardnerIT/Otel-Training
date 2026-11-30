@@ -115,10 +115,21 @@ if the gate fails, (re-)run the installer (it is idempotent):
 ```bash
 bash .devcontainer/bootstrap/verify-opencode-skills.sh   # exit 0 = all three sets loadable
 bash .devcontainer/bootstrap/install-opencode-skills.sh  # (re)install if the gate failed
-opencode debug skill                                     # the raw skill list opencode sees
 ```
 
-You are looking for three families in that list:
+The gate ends with a **PASS/FAIL per family** — that one block is all you need to
+confirm the three sets loaded, without scrolling the long raw skill list:
+
+```text
+— summary (per skill family)
+  ✓ observability / OpenTelemetry (otel-*): PASS
+  ✓ Dynatrace-for-AI (dt-*): PASS
+  ✓ dtctl CLI skill: PASS
+RESULT: lab-ready — opencode present and all skill sets loadable
+```
+
+Those three families are what the agent uses (run `opencode debug skill` if you
+want the full raw list behind each one):
 
 | Family | Prefix | What it gives the agent |
 |---|---|---|
@@ -266,12 +277,12 @@ at the repo root mirrors it — if anything disagrees, this table wins.
 | `DT_OPERATOR_TOKEN` | **Platform token** (`dt0s16`), `fleet-management:*` + `settings:objects:*` scopes | Dynatrace Operator → DynaKube `apiToken` (`deploy/dynatrace/install.sh`) | Required for K8s monitoring (M10) |
 | `DT_INGEST_TOKEN` | **Platform token** (`dt0s16`), `openpipeline:{traces,metrics,logs,events}:ingest` + `storage:metrics:write` | **Two** consumers: OTel collectors' OTLP exporter (`Bearer` header) **and** operator `dataIngestToken` | Required for telemetry export (M5–M9) |
 | `DT_PLATFORM_TOKEN` | Platform token (`dt0s16`), scopes below | `dtctl` **only** — never the operator | **Optional** — dtctl labs only; everything else works without it |
-| `DT_PLATFORM_URL` | Gen3 SaaS apps URL (`https://<id>.apps.dynatrace.com`) | `dtctl` on Gen3 SaaS | Optional — derived from `DT_TENANT` when unset |
+| `DT_PLATFORM_URL` | Dynatrace SaaS apps URL (`https://<id>.apps.dynatrace.com`) | `dtctl` on Dynatrace SaaS | Optional — derived from `DT_TENANT` when unset |
 | `PARTICIPANT_ID` | DNS-label-safe id | kind cluster name, `k8s.cluster.name`, DynaKube name | Required (blank → `otel-training`, collides in a class) |
 | `KIND_CLUSTER_NAME` | cluster name | optional override; wins over `PARTICIPANT_ID` | Optional |
 
 !!! warning "The three `DT_*` tokens are all platform tokens but **not** interchangeable"
-    On this Gen3 tenant `DT_OPERATOR_TOKEN`, `DT_INGEST_TOKEN`, and
+    On this Dynatrace SaaS tenant `DT_OPERATOR_TOKEN`, `DT_INGEST_TOKEN`, and
     `DT_PLATFORM_TOKEN` are all **platform tokens** (`dt0s16`) — but each carries a
     **different scope set** and is minted separately: the operator token needs
     `fleet-management:*` + `settings:objects:*`, the ingest token needs
@@ -307,7 +318,7 @@ Smartscape entities** + manage settings and documents), nothing more:
     in the token scope **or** the IAM policy, `dtctl query 'smartscapeNodes …'`
     fails with `NOT_AUTHORIZED_FOR_TABLE … Missing OAuth scope
     'storage:smartscape:read' on table 'smartscape.nodes'` (live-verified on a
-    Gen3 tenant 2026-11-23 — ISI-7732 / GH#114). So the same permissions above
+    Dynatrace SaaS tenant 2026-11-23 — ISI-7732 / GH#114). So the same permissions above
     must be bound to your user in **Account Management → Identity & access
     management → Policies** before you mint the token. On a shared training
     tenant the facilitator normally does this for you.
@@ -792,7 +803,7 @@ that broke.
 - [ ] `kubectl get nodes` shows one Ready node
 - [ ] All pods Running in `casino`, `observability`, `dynatrace`, `gitea`, `argocd`
 - [ ] `opencode run "reply with the word READY"` returns a completion (proxy auth works)
-- [ ] `npx skills add henrikrexed/observability-agent-skills@v1.0.0` ran (or the bootstrap installer fallback), and `opencode debug skill | grep -E 'otel-|dt-|dtctl'` prints the three skill families
+- [ ] `bash .devcontainer/bootstrap/verify-opencode-skills.sh` exits 0 and its per-family summary shows **PASS** for all three sets (otel-*, dt-*, dtctl) — re-run `install-opencode-skills.sh` (or `npx skills add henrikrexed/observability-agent-skills@v1.0.0`) if any family fails
 - [ ] The scoped `fetch spans | filter k8s.cluster.name == "<PARTICIPANT_ID>"` query returns your casino services in Dynatrace
 - [ ] Your cluster appears as a Smartscape entity via `smartscapeNodes "K8S_CLUSTER" | filter name == "<PARTICIPANT_ID>"` in the notebook
 - [ ] Your git host reachable (GitLab fork, or Gitea fallback at http://localhost:30001), repo `casino/casino` visible
