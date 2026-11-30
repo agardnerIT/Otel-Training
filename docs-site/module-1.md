@@ -65,6 +65,23 @@ few rounds of **slots** and one other game, then open Dynatrace.
 
 ### Hunt — the trace that was never whole
 
+**First, the vocabulary — one minute.** A *span* is a timed record of one unit of
+work (an HTTP handler, a database call). When one service calls another, the
+callee's span records the caller's span as its **parent**, so the two link into a
+single **distributed trace** — the end-to-end story of one request as it travels
+across services. A span that has a parent is a **child**; the very first span of a
+request (the one nobody called) is the legitimate **root** of that trace.
+
+An **orphan** — a *parentless root* — is a span that *should* have a parent but
+doesn't: the caller's trace context never reached it, so instead of joining the
+request already in flight, the callee opened a brand-new trace of its own. Why
+should you care? That one request is now split across two disconnected traces, so
+you can no longer follow it end to end — and when something breaks, the orphaned
+step looks like it appeared out of nowhere, a blind spot you can't troubleshoot.
+In this casino that is exactly what happens to slots: the frontend calls the slots
+service, but slots ignores the incoming trace context and starts its own trace, so
+every `slots_spin` drops out of the request's story as a parentless root.
+
 Back in your Notebook (the DQL surface from [M0 §3](setup.md#3-connect-to-the-dynatrace-tenant)),
 run this scoped query. It asks a sharp question: of the slots server spans, how
 many are **parentless roots** (orphans) versus proper **children** of a caller?
